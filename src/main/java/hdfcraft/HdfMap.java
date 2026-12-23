@@ -34,7 +34,9 @@ public class HdfMap {
 
         /** Guess the product from the conventional NASA file name. */
         public static Product fromFilename(String filename) {
-            String name = new java.io.File(filename).getName().toUpperCase(Locale.ROOT);
+            // Accept both kinds of path separator on every platform.
+            String name = filename.substring(Math.max(filename.lastIndexOf('/'), filename.lastIndexOf('\\')) + 1)
+                    .toUpperCase(Locale.ROOT);
             if (name.startsWith("OMI")) {
                 return OMI_L2G;
             } else if (name.startsWith("NISE")) {
