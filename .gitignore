@@ -42,3 +42,5 @@ Icon
 
 # Eclipse build directory
 /build/
+# Gradle
+/.gradle/

@@ -1,0 +1,9 @@
+name: HDFCRAFT
+version: "${version}"
+description: Generates Minecraft worlds from NASA Earth data in HDF.
+website: https://github.com/hyoklee/HDFCRAFT
+main: hdfcraft.glowstone.HdfcraftPlugin
+# Blocks are looked up by their Minecraft 1.13+ names first; see HdfChunkGenerator.
+api-version: "1.13"
+# The generator must exist before the worlds are created.
+load: STARTUP
