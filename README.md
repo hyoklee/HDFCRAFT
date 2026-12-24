@@ -68,6 +68,91 @@ ECCO fields have data over the ocean only. The ocean becomes terrain that
 rises with the value, in five bands from the lowest to the highest values:
 snow, ice, grass, dirt and sand. The land is a rock plateau.
 
+Testing
+=======
+
+The steps below run a test server on one machine and look at the world
+without a Minecraft account.
+
+Test server
+-----------
+
+1. Install the plugin as described in Installation.
+2. In `config/glowstone.yml`, set `online-mode: false` so that clients can
+   join without an account, and set `ip: 127.0.0.1` so that only this machine
+   can connect. Pick a free `port`; the examples use `25599`.
+3. Start the server and wait for `Ready for connections.`:
+
+        java -Xmx1G -jar glowstone.jar
+
+Do not open a server in offline mode to the internet: anyone can join it
+under any name.
+
+Capturing images with prismarine-viewer
+---------------------------------------
+
+[prismarine-viewer](https://github.com/PrismarineJS/prismarine-viewer) shows
+the world that a [mineflayer](https://github.com/PrismarineJS/mineflayer) bot
+sees in a web browser. It needs [Node.js](https://nodejs.org) 18 or later.
+
+1. Install the packages in an empty directory. `canvas` is needed by the
+   viewer but is not installed with it:
+
+        npm init -y
+        npm install mineflayer prismarine-viewer canvas
+
+2. Save this as `view.js`:
+
+        const mineflayer = require('mineflayer')
+        const { mineflayer: viewer } = require('prismarine-viewer')
+
+        const bot = mineflayer.createBot({
+          host: '127.0.0.1',
+          port: 25599,
+          username: 'hdfview',
+          auth: 'offline',
+          version: '1.12.2',
+          // Glowstone's keep-alives do not satisfy the default check, which
+          // disconnects the bot after about 30 seconds.
+          checkTimeoutInterval: 24 * 60 * 60 * 1000
+        })
+        bot.once('spawn', async () => {
+          await bot.waitForChunksToLoad()
+          viewer(bot, { port: 3007, firstPerson: false, viewDistance: 10 })
+          console.log('Open http://localhost:3007')
+        })
+
+3. Run `node view.js` and open http://localhost:3007 in a browser. Drag with
+   the mouse to turn the camera, and capture the image with the screen
+   capture of the browser or of the operating system.
+
+The viewer shows the chunks around the bot only. To look at another part of
+the map, move the bot before the viewer starts: list it in `config/ops.json`
+of the server, and send `bot.chat('/teleport hdfview 100 60 50')` followed by
+a pause of a few seconds before `bot.waitForChunksToLoad()`. Glowstone does
+not support `/tp` with coordinates.
+
+Capturing images with Minosoft
+------------------------------
+
+[Minosoft](https://github.com/Bixilon/Minosoft) is an open source Minecraft
+client that supports Minecraft 1.7 to 1.20.4, so it can join the 1.12.2 test
+server. It needs Java 11 or later and a graphics card with OpenGL 3.3.
+
+1. Download a build from the
+   [GitHub Actions of Minosoft](https://github.com/Bixilon/Minosoft/actions/workflows/build.yml?query=branch%3Amaster+event%3Apush+is%3Asuccess),
+   or build and run it from source:
+
+        git clone --depth=1 https://gitlab.bixilon.de/bixilon/minosoft.git
+        cd minosoft
+        ./gradlew run
+
+2. In its main window, add an offline account and add the server
+   `127.0.0.1:25599`.
+3. Connect to the server, walk or fly to the view that you want, and capture
+   the image with the screenshot function of Minosoft or with the screen
+   capture of the operating system.
+
 Documentation
 =============
 
