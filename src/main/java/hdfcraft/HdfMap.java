@@ -30,14 +30,18 @@ public class HdfMap {
         /** OMI L2G terrain height, 1440 x 720 (HDF-EOS5). */
         OMI_L2G,
         /** NISE snow and sea ice extent, two 721 x 721 hemispheres (HDF-EOS2). */
-        NISE;
+        NISE,
+        /** ECCO V4r4 0.5 degree latitude-longitude grid, 720 x 360 (netCDF-4). */
+        ECCO;
 
         /** Guess the product from the conventional NASA file name. */
         public static Product fromFilename(String filename) {
             // Accept both kinds of path separator on every platform.
             String name = filename.substring(Math.max(filename.lastIndexOf('/'), filename.lastIndexOf('\\')) + 1)
                     .toUpperCase(Locale.ROOT);
-            if (name.startsWith("OMI")) {
+            if (name.contains("ECCO")) {
+                return ECCO;
+            } else if (name.startsWith("OMI")) {
                 return OMI_L2G;
             } else if (name.startsWith("NISE")) {
                 return NISE;
@@ -50,6 +54,7 @@ public class HdfMap {
     // variable you want to use.
     static final String VAR_AQUARIUS = "l3m_data";
     static final String VAR_OMI_L2G = "/HDFEOS/GRIDS/ColumnAmountO3/Data Fields/TerrainHeight";
+    static final String VAR_ECCO = "EXFatemp";
     static final String VAR_NISE_NORTH = "/Northern Hemisphere/Data Fields/Extent";
     static final String VAR_NISE_SOUTH = "/Southern Hemisphere/Data Fields/Extent";
 
@@ -57,6 +62,15 @@ public class HdfMap {
     // to SEA_LEVEL, land flush with the water surface.
     public static final int SEA_FLOOR = 1;
     public static final int SEA_LEVEL = 4;
+
+    // The ECCO map shows the ocean as terrain between ECCO_BASE and
+    // ECCO_BASE + ECCO_RANGE, and the land as a plateau above it.
+    public static final int ECCO_BASE = 4;
+    public static final int ECCO_RANGE = 32;
+    public static final int ECCO_LAND = 40;
+
+    /** Values above this are netCDF fill values, i.e. no data. */
+    static final float MAX_VALID = 1.0e30f;
 
     /** Blocks between the two NISE hemispheres, which are laid out side by side. */
     public static final int NISE_GAP = 32;
@@ -104,8 +118,25 @@ public class HdfMap {
 
     /** Read the file as the given product. */
     public static HdfMap read(String filename, Product product) throws IOException {
+        return read(filename, product, null);
+    }
+
+    /**
+     * Read the file as the given product.
+     *
+     * @param variable the variable to read instead of the product's default
+     *     one; null or empty for the default. Only ECCO files use it.
+     */
+    public static HdfMap read(String filename, Product product, String variable) throws IOException {
+        // netCDF-Java finds its compression filters through the context class
+        // loader, which inside a server is not the one that loaded this plugin.
+        Thread thread = Thread.currentThread();
+        ClassLoader contextLoader = thread.getContextClassLoader();
+        thread.setContextClassLoader(HdfMap.class.getClassLoader());
         try (NetcdfFile nc = NetcdfFiles.open(filename)) {
             switch (product) {
+                case ECCO:
+                    return fromEcco(readGrid(nc, (variable == null || variable.isEmpty()) ? VAR_ECCO : variable));
                 case OMI_L2G:
                     return fromOmiL2G(readGrid(nc, VAR_OMI_L2G));
                 case NISE:
@@ -113,6 +144,8 @@ public class HdfMap {
                 default:
                     return fromAquarius(readGrid(nc, VAR_AQUARIUS));
             }
+        } finally {
+            thread.setContextClassLoader(contextLoader);
         }
     }
 
@@ -161,6 +194,47 @@ public class HdfMap {
             }
         }
         return map;
+    }
+
+    /**
+     * ECCO fields are only defined over the ocean. Stretch the values over
+     * ECCO_RANGE blocks and band them in five steps from snow (lowest) to
+     * sand (highest); the land, which has no data, is a rock plateau.
+     *
+     * @param field values indexed as [row][column], south at row 0.
+     */
+    public static HdfMap fromEcco(float[][] field) {
+        float min = Float.MAX_VALUE;
+        float max = -Float.MAX_VALUE;
+        for (float[] row : field) {
+            for (float val : row) {
+                if (isValid(val)) {
+                    min = Math.min(min, val);
+                    max = Math.max(max, val);
+                }
+            }
+        }
+        float range = (max > min) ? max - min : 1.0f;
+        Surface[] bands = {Surface.SNOW, Surface.ICE, Surface.GRASS, Surface.DIRT, Surface.SAND};
+        HdfMap map = new HdfMap(field[0].length, field.length, 0, new Point(0, 0));
+        for (int x = 0; x < map.width; x++) {
+            for (int y = 0; y < map.height; y++) {
+                // Flip so that north is up.
+                float val = field[map.height - 1 - y][x];
+                if (isValid(val)) {
+                    float fraction = (val - min) / range;
+                    int band = Math.min((int) (fraction * bands.length), bands.length - 1);
+                    map.set(x, y, ECCO_BASE + Math.round(fraction * ECCO_RANGE), bands[band]);
+                } else {
+                    map.set(x, y, ECCO_LAND, Surface.ROCK);
+                }
+            }
+        }
+        return map;
+    }
+
+    private static boolean isValid(float val) {
+        return !Float.isNaN(val) && Math.abs(val) < MAX_VALID;
     }
 
     /**

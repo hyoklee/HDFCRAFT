@@ -175,4 +175,31 @@ class HdfMapTest {
         assertEquals(Surface.COAST, map.surface[southX + 20][10]);
         assertEquals(HdfMap.SEA_FLOOR, map.level[southX + 5][300]);
     }
+
+    @Test
+    void eccoOceanIsBandedByValueAndLandIsAPlateau() {
+        assertEquals(Product.ECCO, Product.fromFilename(
+                "ATM_SURFACE_TEMP_HUM_WIND_PRES_day_mean_2017-12-31_ECCO_V4r4_latlon_0p50deg.nc"));
+
+        // Row 0 is the south: coldest in the south-west, warmest in the north-west.
+        float[][] field = grid(4, 8, 280.0f);
+        field[0][0] = 240.0f;
+        field[3][0] = 300.0f;
+        field[1][5] = 9.96921e36f; // fill value: land
+        field[2][5] = Float.NaN;
+        HdfMap map = HdfMap.fromEcco(field);
+
+        assertEquals(8, map.width);
+        assertEquals(4, map.height);
+        assertEquals(0, map.waterLevel);
+        // North is up, so the southern row is the last one.
+        assertEquals(HdfMap.ECCO_BASE, map.level[0][3]);
+        assertEquals(Surface.SNOW, map.surface[0][3]);
+        assertEquals(HdfMap.ECCO_BASE + HdfMap.ECCO_RANGE, map.level[0][0]);
+        assertEquals(Surface.SAND, map.surface[0][0]);
+        assertEquals(Surface.DIRT, map.surface[3][1]);
+        assertEquals(HdfMap.ECCO_LAND, map.level[5][2]);
+        assertEquals(Surface.ROCK, map.surface[5][2]);
+        assertEquals(Surface.ROCK, map.surface[5][1]);
+    }
 }

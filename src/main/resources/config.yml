@@ -2,5 +2,10 @@
 # directory that the server is started from.
 file: Q20141722014263.L3m_SNSU_SCID_V3.0_SSS_1deg.h5
 
-# aquarius, omi_l2g or nise. Leave empty to guess it from the file name.
+# aquarius, omi_l2g, nise or ecco. Leave empty to guess it from the file name.
 product: ""
+
+# ECCO files only: the variable to show, e.g. EXFatemp (air temperature),
+# EXFaqh (humidity), EXFwspee (wind speed) or EXFpress (pressure). Leave empty
+# for EXFatemp.
+variable: ""

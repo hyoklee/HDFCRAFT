@@ -48,6 +48,7 @@ The product is guessed from the file name when it is not set in
 | `aquarius` | `Q20141722014263.L3m_SNSU_SCID_V3.0_SSS_1deg.h5`            | `l3m_data`                                               | 360 x 180  |
 | `omi_l2g`  | `OMI-Aura_L2G-OMDOAO3G_2014m1229_v003-2014m1230t062208.he5` | `/HDFEOS/GRIDS/ColumnAmountO3/Data Fields/TerrainHeight` | 1440 x 720 |
 | `nise`     | `NISE_SSMISF17_20110424.hdf`                                | `/{Northern,Southern} Hemisphere/Data Fields/Extent`     | 1474 x 721 |
+| `ecco`     | `ATM_SURFACE_TEMP_HUM_WIND_PRES_day_mean_2017-12-31_ECCO_V4r4_latlon_0p50deg.nc` | `EXFatemp`, or the `variable` set in `config.yml` | 720 x 360 |
 
 Documentation
 =============

@@ -40,7 +40,8 @@ public class HdfcraftPlugin extends JavaPlugin {
             Product product = (productName == null || productName.isEmpty())
                     ? Product.fromFilename(filename)
                     : Product.valueOf(productName.toUpperCase(Locale.ROOT));
-            HdfMap map = HdfMap.read(filename, product);
+            String variable = fromId ? "" : getConfig().getString("variable", "");
+            HdfMap map = HdfMap.read(filename, product, variable);
             getLogger().info("World " + worldName + ": " + product + " " + map.width + " x " + map.height
                     + " from " + filename);
             return new HdfChunkGenerator(map);
