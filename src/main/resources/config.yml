@@ -1,8 +1,8 @@
 # The HDF file to build the world from. A relative path is relative to the
 # directory that the server is started from.
-file: Q20141722014263.L3m_SNSU_SCID_V3.0_SSS_1deg.h5
+file: ATM_SURFACE_TEMP_HUM_WIND_PRES_day_mean_2017-12-31_ECCO_V4r4_latlon_0p50deg.nc
 
-# aquarius, omi_l2g, nise or ecco. Leave empty to guess it from the file name.
+# ecco, omi_l2g or nise. Leave empty to guess it from the file name.
 product: ""
 
 # ECCO files only: the variable to show, e.g. EXFatemp (air temperature),

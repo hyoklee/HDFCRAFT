@@ -21,22 +21,23 @@ class HdfChunkGeneratorTest {
     }
 
     @Test
-    void aquariusIsCentredAndSaltierWaterIsHigher() {
-        float[][] sss = grid(180, 360, 0);
-        sss[0][0] = 35.0f;    // north west corner: (35 - 30) / 10 * 128 = 64
-        sss[90][180] = 37.5f; // centre: 96
-        HdfMap map = HdfMap.fromAquarius(sss);
+    void eccoIsCentredAndHigherValuesAreHigher() {
+        float[][] field = grid(360, 720, 9.96921e36f); // fill value: land
+        field[359][0] = 240.0f;   // north west corner: the lowest value
+        field[179][360] = 300.0f; // centre: the highest value
+        HdfMap map = HdfMap.fromEcco(field);
+        int top = HdfMap.ECCO_BASE + HdfMap.ECCO_RANGE;
 
         assertEquals(Material.BEDROCK, HdfChunkGenerator.blockAt(map, 0, 0, 0));
-        assertEquals(Material.STONE, HdfChunkGenerator.blockAt(map, 0, 95, 0));
-        assertEquals(HdfChunkGenerator.GRASS, HdfChunkGenerator.blockAt(map, 0, 96, 0));
-        assertEquals(Material.AIR, HdfChunkGenerator.blockAt(map, 0, 97, 0));
-        assertEquals(HdfChunkGenerator.GRASS, HdfChunkGenerator.blockAt(map, -180, 64, -90));
-        assertEquals(96, HdfChunkGenerator.topY(map, 0, 0));
+        assertEquals(Material.STONE, HdfChunkGenerator.blockAt(map, 0, top - 1, 0));
+        assertEquals(Material.SAND, HdfChunkGenerator.blockAt(map, 0, top, 0));
+        assertEquals(Material.AIR, HdfChunkGenerator.blockAt(map, 0, top + 1, 0));
+        assertEquals(Material.SNOW_BLOCK, HdfChunkGenerator.blockAt(map, -360, HdfMap.ECCO_BASE, -180));
+        assertEquals(top, HdfChunkGenerator.topY(map, 0, 0));
 
-        // No data: flat at the water level of 30.
-        assertEquals(HdfChunkGenerator.GRASS, HdfChunkGenerator.blockAt(map, 10, 30, 10));
-        assertEquals(Material.AIR, HdfChunkGenerator.blockAt(map, 10, 31, 10));
+        // No data: a rock plateau, with no water anywhere.
+        assertEquals(Material.STONE, HdfChunkGenerator.blockAt(map, 10, HdfMap.ECCO_LAND, 10));
+        assertEquals(Material.AIR, HdfChunkGenerator.blockAt(map, 10, HdfMap.ECCO_LAND + 1, 10));
     }
 
     @Test

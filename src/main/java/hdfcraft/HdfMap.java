@@ -25,8 +25,6 @@ public class HdfMap {
 
     /** The supported data products. */
     public enum Product {
-        /** Aquarius L3 sea surface salinity, 360 x 180 (HDF5). */
-        AQUARIUS,
         /** OMI L2G terrain height, 1440 x 720 (HDF-EOS5). */
         OMI_L2G,
         /** NISE snow and sea ice extent, two 721 x 721 hemispheres (HDF-EOS2). */
@@ -34,7 +32,11 @@ public class HdfMap {
         /** ECCO V4r4 0.5 degree latitude-longitude grid, 720 x 360 (netCDF-4). */
         ECCO;
 
-        /** Guess the product from the conventional NASA file name. */
+        /**
+         * Guess the product from the conventional NASA file name.
+         *
+         * @throws IllegalArgumentException if the name matches no product.
+         */
         public static Product fromFilename(String filename) {
             // Accept both kinds of path separator on every platform.
             String name = filename.substring(Math.max(filename.lastIndexOf('/'), filename.lastIndexOf('\\')) + 1)
@@ -46,13 +48,13 @@ public class HdfMap {
             } else if (name.startsWith("NISE")) {
                 return NISE;
             }
-            return AQUARIUS;
+            throw new IllegalArgumentException("Cannot guess the product of " + filename
+                    + "; set it to ecco, omi_l2g or nise");
         }
     }
 
     // Variable names. Use toolsUI to open an HDF file and determine which
     // variable you want to use.
-    static final String VAR_AQUARIUS = "l3m_data";
     static final String VAR_OMI_L2G = "/HDFEOS/GRIDS/ColumnAmountO3/Data Fields/TerrainHeight";
     static final String VAR_ECCO = "EXFatemp";
     static final String VAR_NISE_NORTH = "/Northern Hemisphere/Data Fields/Extent";
@@ -135,36 +137,16 @@ public class HdfMap {
         thread.setContextClassLoader(HdfMap.class.getClassLoader());
         try (NetcdfFile nc = NetcdfFiles.open(filename)) {
             switch (product) {
-                case ECCO:
-                    return fromEcco(readGrid(nc, (variable == null || variable.isEmpty()) ? VAR_ECCO : variable));
                 case OMI_L2G:
                     return fromOmiL2G(readGrid(nc, VAR_OMI_L2G));
                 case NISE:
                     return fromNise(readGrid(nc, VAR_NISE_NORTH), readGrid(nc, VAR_NISE_SOUTH));
                 default:
-                    return fromAquarius(readGrid(nc, VAR_AQUARIUS));
+                    return fromEcco(readGrid(nc, (variable == null || variable.isEmpty()) ? VAR_ECCO : variable));
             }
         } finally {
             thread.setContextClassLoader(contextLoader);
         }
-    }
-
-    /**
-     * Sea surface salinity varies from 30.0 to 40.0; stretch that range over
-     * half of the world height so that saltier water stands out as hills.
-     *
-     * @param sss salinity indexed as [row][column], north at row 0.
-     */
-    public static HdfMap fromAquarius(float[][] sss) {
-        HdfMap map = new HdfMap(sss[0].length, sss.length, 30, new Point(-85, 54));
-        for (int x = 0; x < map.width; x++) {
-            for (int y = 0; y < map.height; y++) {
-                float val = sss[y][x];
-                map.level[x][y] = (val > 30.0f) ? (float) ((val - 30.0) / 10.0 * 128.0) : 30.0f;
-                map.surface[x][y] = Surface.GRASS;
-            }
-        }
-        return map;
     }
 
     /**

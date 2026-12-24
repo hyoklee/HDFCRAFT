@@ -30,21 +30,30 @@ class HdfMapTest {
     @TempDir
     Path tmp;
 
-    /** Write an Aquarius-like (lat, lon) grid whose value is 30 + lat / 18, i.e. 30.0 - 40.0. */
-    private File writeAquarius() throws Exception {
-        File file = tmp.resolve("Q2014.L3m_SSS_1deg.nc").toFile();
+    /**
+     * Write an ECCO-like file with two (time, latitude, longitude) variables:
+     * EXFatemp rises from 240 in the south to 300 in the north, EXFpress from
+     * 95000 in the west to 103000 in the east. The first column is land.
+     */
+    private File writeEcco() throws Exception {
+        File file = tmp.resolve("ATM_day_mean_ECCO_V4r4_latlon_0p50deg.nc").toFile();
         NetcdfFormatWriter.Builder builder = NetcdfFormatWriter.createNewNetcdf3(file.getPath());
-        Dimension lat = builder.addDimension("lat", 180);
-        Dimension lon = builder.addDimension("lon", 360);
-        builder.addVariable("l3m_data", DataType.FLOAT, Arrays.asList(lat, lon));
-        ArrayFloat.D2 values = new ArrayFloat.D2(180, 360);
-        for (int i = 0; i < 180; i++) {
-            for (int j = 0; j < 360; j++) {
-                values.set(i, j, 30.0f + i / 18.0f);
+        Dimension time = builder.addDimension("time", 1);
+        Dimension lat = builder.addDimension("latitude", 7);
+        Dimension lon = builder.addDimension("longitude", 10);
+        builder.addVariable("EXFatemp", DataType.FLOAT, Arrays.asList(time, lat, lon));
+        builder.addVariable("EXFpress", DataType.FLOAT, Arrays.asList(time, lat, lon));
+        ArrayFloat.D3 temperature = new ArrayFloat.D3(1, 7, 10);
+        ArrayFloat.D3 pressure = new ArrayFloat.D3(1, 7, 10);
+        for (int i = 0; i < 7; i++) {
+            for (int j = 0; j < 10; j++) {
+                temperature.set(0, i, j, (j == 0) ? 9.96921e36f : 240.0f + i * 10.0f);
+                pressure.set(0, i, j, (j == 0) ? 9.96921e36f : 94000.0f + j * 1000.0f);
             }
         }
         try (NetcdfFormatWriter writer = builder.build()) {
-            writer.write("l3m_data", values);
+            writer.write("EXFatemp", temperature);
+            writer.write("EXFpress", pressure);
         }
         return file;
     }
@@ -59,24 +68,34 @@ class HdfMapTest {
 
     @Test
     void guessesProductFromFilename() {
-        assertEquals(Product.AQUARIUS, Product.fromFilename("Q20141722014263.L3m_SNSU_SCID_V3.0_SSS_1deg.h5"));
+        assertEquals(Product.ECCO, Product.fromFilename(
+                "ATM_SURFACE_TEMP_HUM_WIND_PRES_day_mean_2017-12-31_ECCO_V4r4_latlon_0p50deg.nc"));
         assertEquals(Product.OMI_L2G, Product.fromFilename("C:\\Downloads\\OMI-Aura_L2G-OMDOAO3G_2014m1229_v003.he5"));
         assertEquals(Product.NISE, Product.fromFilename("/data/NISE_SSMISF17_20110424.hdf"));
+        assertThrows(IllegalArgumentException.class, () -> Product.fromFilename("unknown.h5"));
     }
 
     @Test
-    void readsAquarius() throws Exception {
-        File file = writeAquarius();
-        HdfMap map = HdfMap.read(file.getPath(), Product.AQUARIUS);
-        assertEquals(360, map.width);
-        assertEquals(180, map.height);
-        assertEquals(30, map.waterLevel);
-        assertEquals(new Point(-85, 54), map.spawnPoint);
-        // 30 or less stays at the floor of 30.
-        assertEquals(30.0f, map.level[0][0], 1e-4f);
-        // (35 - 30) / 10 * 128 = 64
-        assertEquals(64.0f, map.level[359][90], 1e-3f);
-        assertEquals(Surface.GRASS, map.surface[10][179]);
+    void readsEcco() throws Exception {
+        File file = writeEcco();
+        HdfMap map = HdfMap.read(file.getPath(), Product.fromFilename(file.getPath()));
+        assertEquals(10, map.width);
+        assertEquals(7, map.height);
+        assertEquals(0, map.waterLevel);
+        assertEquals(new Point(0, 0), map.spawnPoint);
+        // The default variable is the temperature: warmest in the north, at the top.
+        assertEquals(HdfMap.ECCO_BASE + HdfMap.ECCO_RANGE, map.level[5][0]);
+        assertEquals(Surface.SAND, map.surface[5][0]);
+        assertEquals(HdfMap.ECCO_BASE, map.level[5][6]);
+        assertEquals(Surface.SNOW, map.surface[5][6]);
+        assertEquals(Surface.ROCK, map.surface[0][3]);
+
+        // The pressure rises to the east instead.
+        HdfMap pressure = HdfMap.read(file.getPath(), Product.ECCO, "EXFpress");
+        assertEquals(HdfMap.ECCO_BASE, pressure.level[1][0]);
+        assertEquals(HdfMap.ECCO_BASE, pressure.level[1][6]);
+        assertEquals(HdfMap.ECCO_BASE + HdfMap.ECCO_RANGE, pressure.level[9][3]);
+        assertEquals(Surface.ROCK, pressure.surface[0][3]);
     }
 
     @Test
@@ -110,7 +129,7 @@ class HdfMapTest {
 
     @Test
     void missingVariableIsAnError() throws Exception {
-        File file = writeAquarius();
+        File file = writeEcco();
         IOException e = assertThrows(IOException.class, () -> HdfMap.read(file.getPath(), Product.NISE));
         assertTrue(e.getMessage().contains("Extent"), e.getMessage());
     }
@@ -178,9 +197,6 @@ class HdfMapTest {
 
     @Test
     void eccoOceanIsBandedByValueAndLandIsAPlateau() {
-        assertEquals(Product.ECCO, Product.fromFilename(
-                "ATM_SURFACE_TEMP_HUM_WIND_PRES_day_mean_2017-12-31_ECCO_V4r4_latlon_0p50deg.nc"));
-
         // Row 0 is the south: coldest in the south-west, warmest in the north-west.
         float[][] field = grid(4, 8, 280.0f);
         field[0][0] = 240.0f;
