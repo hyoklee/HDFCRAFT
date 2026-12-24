@@ -40,31 +40,64 @@
 <a id="requirements" class="anchor" href="#requirements" aria-hidden="true"><span class="octicon octicon-link"></span></a>Requirements</h3>
 
 <ul>
+<li>JDK 17 or later to build the plugin; Java 8 or later to run the server</li>
 <li>
-<a href="http://www.oracle.com/technetwork/java/javase/downloads/index.html">JDK</a> 7 or 8</li>
-<li><a href="https://www.jetbrains.com/idea/download/">IntelliJ</a></li>
-<li><a href="http://www.hdfgroup.org/products/java/release/download.html">HDFView</a></li>
-<li><a href="http://www.unidata.ucar.edu/downloads/netcdf/netcdf-java-4/index.jsp">toolsUI</a></li>
+<a href="https://github.com/GlowstoneMC/Glowstone/releases/tag/2021.8.0">Glowstone</a> 2021.8.0, a Minecraft 1.12.2 server</li>
 <li>
-<a href="https://minecraft.net/download">Minecraft</a>  for Windows/Mac/Linux.</li>
+<a href="https://www.minecraft.net/download">Minecraft</a> 1.12.2 client for Windows/Mac/Linux</li>
+<li>
+<a href="https://www.hdfgroup.org/download-hdfview/">HDFView</a> or <a href="https://www.unidata.ucar.edu/software/netcdf-java/">toolsUI</a> to examine the data file (optional)</li>
 </ul>
 
-<p>Demo version of Minecraft is OK but Full version is recommended for Creative Mode and Multiplayer. The Creative Mode allows you to view the map globally. Multiplayer mode allows you to connect to a Minecraft server.</p>
-
 <h3>
-<a id="hdf" class="anchor" href="#hdf" aria-hidden="true"><span class="octicon octicon-link"></span></a>HDF</h3>
+<a id="hdf" class="anchor" href="#hdf" aria-hidden="true"><span class="octicon octicon-link"></span></a>HDF and netCDF</h3>
 
-<p>HDF is a binary file format for storing scientific data. Many NASA Earth data are distributed in this format. An HDF file contains one or more datasets in different shape: 360x180, 15x1440x720, 721 x 721, etc. Therefore, it is important to understand the characteristics of datasets by reading data usage guide from NASA and by examining the HDF file content with HDFView and toolsUI.</p>
+<p>HDF and netCDF are binary file formats for storing scientific data. Many NASA Earth data are distributed in these formats. A file contains one or more datasets in different shapes: 720x360, 15x1440x720, 721x721, etc. Therefore, it is important to understand the characteristics of datasets by reading the data usage guide from NASA and by examining the file content with HDFView and toolsUI.</p>
 
 <h3>
 <a id="building-minecraft-world" class="anchor" href="#building-minecraft-world" aria-hidden="true"><span class="octicon octicon-link"></span></a>Building Minecraft World</h3>
 
-<p>Once you decided which dataset in HDF to use, you can create a map with either HDFCRAFT <a href="https://github.com/hyoklee/HDFCRAFT">desktop</a> or <a href="https://github.com/hyoklee/Glowstone">server</a>. The desktop version is based on WorldPainter. The server version is based on Glowstone. The desktop version is easier to build a map but it is less expressive due to the 2.5D nature of WorldPainter. The server version is difficult to build a map but provides the full 3D capability.</p>
+<p>HDFCRAFT is a world generator plugin for the <a href="https://github.com/GlowstoneMC/Glowstone">Glowstone</a> Minecraft server. It reads the file with <a href="https://www.unidata.ucar.edu/software/netcdf-java/">netCDF-Java</a> and builds the world on the fly, so it needs no fork of Glowstone.</p>
+
+<ol>
+<li>Build the plugin with <code>./gradlew build</code>.</li>
+<li>Start the Glowstone server once, so that it creates its <code>config</code> and <code>plugins</code> directories, and stop it.</li>
+<li>Copy <code>build/libs/hdfcraft-0.0.1.jar</code> into the <code>plugins</code> directory.</li>
+<li>Copy the data file into the directory that the server is started from.</li>
+<li>Start and stop the server once more and set the file in <code>plugins/HDFCRAFT/config.yml</code>:
+<pre><code>file: ATM_SURFACE_TEMP_HUM_WIND_PRES_day_mean_2017-12-31_ECCO_V4r4_latlon_0p50deg.nc
+product: ""
+variable: ""</code></pre>
+</li>
+<li>Select the generator in <code>config/glowstone.yml</code>:
+<pre><code>worlds:
+  world:
+    generator: HDFCRAFT</code></pre>
+</li>
+<li>Delete the <code>worlds</code> directory, if there is one, and start the server.</li>
+<li>Connect with a Minecraft 1.12.2 client.</li>
+</ol>
+
+<h3>
+<a id="examples" class="anchor" href="#examples" aria-hidden="true"><span class="octicon octicon-link"></span></a>Examples</h3>
+
+<p>The product is guessed from the file name. The map is centered on the origin of the Minecraft world, with north at the top.</p>
+
+<table>
+<tr><th>Product</th><th>Example file</th><th>Variable</th><th>Map</th></tr>
+<tr><td><code>ecco</code></td><td>ATM_SURFACE_TEMP_HUM_WIND_PRES_day_mean_2017-12-31_ECCO_V4r4_latlon_0p50deg.nc</td><td>EXFatemp, or the <code>variable</code> set in <code>config.yml</code></td><td>720 x 360</td></tr>
+<tr><td><code>omi_l2g</code></td><td>OMI-Aura_L2G-OMDOAO3G_2014m1229_v003-2014m1230t062208.he5</td><td>TerrainHeight</td><td>1440 x 720</td></tr>
+<tr><td><code>nise</code></td><td>NISE_SSMISF17_20110424.hdf</td><td>Extent of the northern and southern hemispheres</td><td>1474 x 721</td></tr>
+</table>
+
+<p>The map below shows the top block of every column of the world that was built from the ECCO air temperature of December 31, 2017. ECCO fields have data over the ocean only. The ocean becomes terrain that rises with the temperature, in five bands: snow, ice, grass, dirt and sand. The land is a rock plateau.</p>
+
+<p><img src="images/ecco-air-temperature-map.png" alt="Minecraft world built from ECCO air temperature" style="max-width: 100%"></p>
 
 <h3>
 <a id="authors-and-contributors" class="anchor" href="#authors-and-contributors" aria-hidden="true"><span class="octicon octicon-link"></span></a>Authors and Contributors</h3>
 
-<p><a href="https://github.com/hyoklee" class="user-mention">@hyoklee</a> modified sources from <a href="http://www.worldpainter.net/">WorldPainter</a> and <a href="http://www.glowstone.net">Glowstone</a>.</p>
+<p><a href="https://github.com/hyoklee" class="user-mention">@hyoklee</a> wrote the plugin for <a href="https://github.com/GlowstoneMC/Glowstone">Glowstone</a>. Earlier versions modified sources from <a href="http://www.worldpainter.net/">WorldPainter</a> and Glowstone.</p>
 
 <h3>
 <a id="support" class="anchor" href="#support" aria-hidden="true"><span class="octicon octicon-link"></span></a>Support</h3>
