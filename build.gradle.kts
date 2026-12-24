@@ -20,6 +20,12 @@ repositories {
     mavenCentral()
 }
 
+// The Glowstone API is a snapshot that no longer changes. Do not ask its
+// repository for a newer one on every build; the repository is often slow.
+configurations.all {
+    resolutionStrategy.cacheChangingModulesFor(365, "days")
+}
+
 dependencies {
     // Only the Bukkit classes are needed; some of the transitive dependencies
     // of this old snapshot are no longer published.
